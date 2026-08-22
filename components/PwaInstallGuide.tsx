@@ -127,10 +127,13 @@ export default function PwaInstallGuide() {
   }, [])
 
   const steps = useMemo(() => {
+    if (installPrompt) return text.androidSteps
     if (platform === 'ios') return text.iosSteps
-    if (platform === 'android') return installPrompt ? text.androidSteps : text.androidFallback
+    if (platform === 'android') return text.androidFallback
     return text.otherSteps
   }, [installPrompt, platform, text])
+
+  const supportsDirectInstall = platform === 'android' || platform === 'other'
 
   const closeGuide = (remember: boolean) => {
     if (remember) localStorage.setItem(DISMISS_KEY, '1')
@@ -156,7 +159,7 @@ export default function PwaInstallGuide() {
 
   return (
     <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-labelledby="install-guide-title">
-      <section className="relative max-h-[94dvh] w-full overflow-y-auto rounded-t-[32px] border border-white/10 bg-[#211f20] px-5 pb-6 pt-5 text-white shadow-2xl sm:max-w-md sm:rounded-[32px] sm:px-7">
+      <section data-pwa-install-guide className="relative max-h-[94dvh] w-full overflow-y-auto rounded-t-[32px] border border-white/10 bg-[#211f20] px-5 pb-6 pt-5 text-white shadow-2xl sm:max-w-md sm:rounded-[32px] sm:px-7">
         <div className="mb-7 flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-wider text-zinc-100">
             <BookOpen size={15} /> {text.guide}
@@ -206,16 +209,16 @@ export default function PwaInstallGuide() {
           </div>
         )}
 
-        {platform === 'android' && !installed ? (
-          <button type="button" disabled={installing || !installPrompt} onClick={handleInstall} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-orange-500 px-5 py-4 text-base font-black text-white shadow-lg shadow-orange-950/30 transition hover:bg-orange-400 active:scale-[0.99] disabled:cursor-wait disabled:bg-zinc-700 disabled:text-zinc-300 disabled:shadow-none">
+        {supportsDirectInstall && !installed ? (
+          <button type="button" disabled={installing || !installPrompt} onClick={handleInstall} className="pwa-install-button flex w-full items-center justify-center gap-2 rounded-2xl bg-orange-500 px-5 py-4 text-base font-black text-white shadow-lg shadow-orange-950/30 transition hover:bg-orange-400 active:scale-[0.99] disabled:cursor-wait disabled:bg-zinc-700 disabled:text-zinc-300 disabled:shadow-none">
             <Download size={20} /> {installPrompt ? (installing ? text.installing : text.install) : text.preparingInstall}
           </button>
         ) : (
-          <button type="button" onClick={() => closeGuide(true)} className="w-full rounded-2xl bg-orange-500 px-5 py-4 text-base font-black text-white transition hover:bg-orange-400 active:scale-[0.99]">
+          <button type="button" onClick={() => closeGuide(true)} className="pwa-install-button w-full rounded-2xl bg-orange-500 px-5 py-4 text-base font-black text-white transition hover:bg-orange-400 active:scale-[0.99]">
             {text.understood}
           </button>
         )}
-        {!installed && platform === 'android' && (
+        {!installed && supportsDirectInstall && (
           <button type="button" onClick={() => closeGuide(true)} className="mt-3 w-full py-2 text-xs font-bold text-zinc-400 hover:text-white">{text.later}</button>
         )}
       </section>

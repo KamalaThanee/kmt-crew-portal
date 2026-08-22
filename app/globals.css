@@ -286,6 +286,44 @@ textarea:focus-visible {
   opacity: 0.82 !important;
 }
 
+/* The install guide is intentionally dark regardless of the app theme. */
+[data-theme="light"] [data-pwa-install-guide] .bg-white\/10 {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+[data-theme="light"] [data-pwa-install-guide] .bg-black\/30 {
+  background-color: rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme="light"] [data-pwa-install-guide] .text-white,
+[data-theme="light"] [data-pwa-install-guide] .text-zinc-100 {
+  color: #ffffff !important;
+}
+
+[data-theme="light"] [data-pwa-install-guide] .text-zinc-200,
+[data-theme="light"] [data-pwa-install-guide] .text-zinc-300 {
+  color: #e4e4e7 !important;
+}
+
+[data-theme="light"] [data-pwa-install-guide] .text-zinc-400 {
+  color: #a1a1aa !important;
+}
+
+[data-theme="light"] [data-pwa-install-guide] .text-orange-300 {
+  color: #fdba74 !important;
+}
+
+[data-theme="light"] [data-pwa-install-guide] .pwa-install-button {
+  background-color: #f97316 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="light"] [data-pwa-install-guide] .pwa-install-button:disabled {
+  background-color: #3f3f46 !important;
+  border-color: transparent !important;
+  color: #d4d4d8 !important;
+}
+
 [data-theme="light"] .shadow-2xl,
 [data-theme="light"] .shadow-xl,
 [data-theme="light"] .shadow-lg {
