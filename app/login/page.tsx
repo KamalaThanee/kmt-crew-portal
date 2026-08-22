@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { isAdminRole } from '@/lib/roles'
 import { toast } from 'sonner'
-import { ChevronDown, Loader2, Lock, Search, ShieldCheck, User, UserPlus } from 'lucide-react'
+import { BookOpen, ChevronDown, Loader2, Lock, Search, ShieldCheck, User, UserPlus } from 'lucide-react'
+import { OPEN_INSTALL_GUIDE_EVENT } from '@/components/PwaInstallGuide'
 
 const isCrewActive = (crew: any) => crew?.is_active !== false && !crew?.resigned_at
 const normalizePin = (value: unknown) => String(value || '').replace(/\D/g, '').slice(0, 6)
@@ -204,6 +205,14 @@ export default function LoginPage() {
           >
             <UserPlus size={16} />
             Create Crew Account
+          </button>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event(OPEN_INSTALL_GUIDE_EVENT))}
+            className="mx-auto flex items-center gap-2 text-xs font-black text-zinc-400 hover:text-white transition-colors uppercase tracking-widest"
+          >
+            <BookOpen size={16} />
+            App Install Guide / วิธีติดตั้งแอป
           </button>
         </div>
 

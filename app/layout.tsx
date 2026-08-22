@@ -5,6 +5,7 @@ import { RealtimeListener } from "@/components/RealtimeListener";
 import OneSignalBridge from "@/components/OneSignalBridge";
 import ThemeBridge from "@/components/ThemeBridge";
 import ThemeToaster from "@/components/ThemeToaster";
+import PwaInstallGuide from "@/components/PwaInstallGuide";
 
 const themeInitScript = `
   (function () {
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <OneSignalBridge />
         <RealtimeListener />
         <ThemeToaster />
+        <PwaInstallGuide />
         <Navbar />
         <CartDrawer />
         <main className="w-full">{children}</main>
