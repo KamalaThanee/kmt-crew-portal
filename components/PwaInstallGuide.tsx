@@ -12,7 +12,12 @@ type InstallPromptEvent = Event & {
 type Platform = 'android' | 'ios' | 'in-app' | 'other'
 type Language = 'th' | 'en'
 
-const DISMISS_KEY = 'kmt_install_guide_dismissed_v1'
+type InstallWindow = Window & {
+  __kmtDeferredInstallPrompt?: InstallPromptEvent
+}
+
+const DISMISS_KEY = 'kmt_install_guide_dismissed_v2'
+const INSTALL_PROMPT_READY_EVENT = 'kmt:install-prompt-ready'
 export const OPEN_INSTALL_GUIDE_EVENT = 'kmt:open-install-guide'
 
 const copy = {
@@ -27,6 +32,7 @@ const copy = {
     inAppText: 'เบราว์เซอร์ใน LINE, Facebook หรือ Messenger ติดตั้งแอปไม่ได้ ให้เปิดเมนูแล้วเลือก Open in Chrome / Open in Safari ก่อน',
     otherSteps: ['เปิดเมนูของเบราว์เซอร์', 'เลือก “Install app” หรือ “Add to Home screen”', 'เปิดแอปจากไอคอนบนหน้าจอหลัก'],
     install: 'ติดตั้งแอป',
+    preparingInstall: 'กำลังเตรียมปุ่มติดตั้ง…',
     installing: 'กำลังเปิดหน้าติดตั้ง…',
     understood: 'เข้าใจแล้ว',
     later: 'ไว้ภายหลัง',
@@ -44,6 +50,7 @@ const copy = {
     inAppText: 'The browser inside LINE, Facebook, or Messenger cannot install the app. Open its menu and choose Open in Chrome / Open in Safari first.',
     otherSteps: ['Open the browser menu.', 'Choose “Install app” or “Add to Home screen”.', 'Open the app from your home screen.'],
     install: 'Install App',
+    preparingInstall: 'Preparing install button…',
     installing: 'Opening installer…',
     understood: 'Got it',
     later: 'Maybe later',
@@ -77,21 +84,29 @@ export default function PwaInstallGuide() {
   const text = copy[language]
 
   useEffect(() => {
+    const installWindow = window as InstallWindow
     const detectedPlatform = detectPlatform()
     const mobile = detectedPlatform !== 'other' || window.matchMedia('(max-width: 767px)').matches
     setPlatform(detectedPlatform)
     setLanguage(navigator.language.toLowerCase().startsWith('th') ? 'th' : 'en')
 
+    if (installWindow.__kmtDeferredInstallPrompt) setInstallPrompt(installWindow.__kmtDeferredInstallPrompt)
     if (!isStandalone() && mobile && localStorage.getItem(DISMISS_KEY) !== '1') setOpen(true)
 
     const handlePrompt = (event: Event) => {
       event.preventDefault()
-      setInstallPrompt(event as InstallPromptEvent)
+      const promptEvent = event as InstallPromptEvent
+      installWindow.__kmtDeferredInstallPrompt = promptEvent
+      setInstallPrompt(promptEvent)
       if (!isStandalone() && localStorage.getItem(DISMISS_KEY) !== '1') setOpen(true)
+    }
+    const handlePromptReady = () => {
+      if (installWindow.__kmtDeferredInstallPrompt) setInstallPrompt(installWindow.__kmtDeferredInstallPrompt)
     }
     const handleInstalled = () => {
       setInstalled(true)
       setInstallPrompt(null)
+      delete installWindow.__kmtDeferredInstallPrompt
       localStorage.setItem(DISMISS_KEY, '1')
     }
     const handleManualOpen = () => {
@@ -100,10 +115,12 @@ export default function PwaInstallGuide() {
     }
 
     window.addEventListener('beforeinstallprompt', handlePrompt)
+    window.addEventListener(INSTALL_PROMPT_READY_EVENT, handlePromptReady)
     window.addEventListener('appinstalled', handleInstalled)
     window.addEventListener(OPEN_INSTALL_GUIDE_EVENT, handleManualOpen)
     return () => {
       window.removeEventListener('beforeinstallprompt', handlePrompt)
+      window.removeEventListener(INSTALL_PROMPT_READY_EVENT, handlePromptReady)
       window.removeEventListener('appinstalled', handleInstalled)
       window.removeEventListener(OPEN_INSTALL_GUIDE_EVENT, handleManualOpen)
     }
@@ -127,6 +144,7 @@ export default function PwaInstallGuide() {
       await installPrompt.prompt()
       const choice = await installPrompt.userChoice
       if (choice.outcome === 'accepted') localStorage.setItem(DISMISS_KEY, '1')
+      delete (window as InstallWindow).__kmtDeferredInstallPrompt
       setInstallPrompt(null)
       if (choice.outcome === 'accepted') setOpen(false)
     } finally {
@@ -188,16 +206,16 @@ export default function PwaInstallGuide() {
           </div>
         )}
 
-        {platform === 'android' && installPrompt && !installed ? (
-          <button type="button" disabled={installing} onClick={handleInstall} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-orange-500 px-5 py-4 text-base font-black text-white shadow-lg shadow-orange-950/30 transition hover:bg-orange-400 active:scale-[0.99] disabled:opacity-60">
-            <Download size={20} /> {installing ? text.installing : text.install}
+        {platform === 'android' && !installed ? (
+          <button type="button" disabled={installing || !installPrompt} onClick={handleInstall} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-orange-500 px-5 py-4 text-base font-black text-white shadow-lg shadow-orange-950/30 transition hover:bg-orange-400 active:scale-[0.99] disabled:cursor-wait disabled:bg-zinc-700 disabled:text-zinc-300 disabled:shadow-none">
+            <Download size={20} /> {installPrompt ? (installing ? text.installing : text.install) : text.preparingInstall}
           </button>
         ) : (
           <button type="button" onClick={() => closeGuide(true)} className="w-full rounded-2xl bg-orange-500 px-5 py-4 text-base font-black text-white transition hover:bg-orange-400 active:scale-[0.99]">
             {text.understood}
           </button>
         )}
-        {!installed && platform === 'android' && installPrompt && (
+        {!installed && platform === 'android' && (
           <button type="button" onClick={() => closeGuide(true)} className="mt-3 w-full py-2 text-xs font-bold text-zinc-400 hover:text-white">{text.later}</button>
         )}
       </section>

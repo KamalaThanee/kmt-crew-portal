@@ -18,11 +18,24 @@ const themeInitScript = `
   })();
 `;
 
+const pwaInstallCaptureScript = `
+  (function () {
+    if (window.__kmtPwaInstallCaptureReady) return;
+    window.__kmtPwaInstallCaptureReady = true;
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      window.__kmtDeferredInstallPrompt = event;
+      window.dispatchEvent(new Event('kmt:install-prompt-ready'));
+    });
+  })();
+`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: pwaInstallCaptureScript }} />
       </head>
       <body className="bg-[var(--app-bg)] text-[var(--app-text)] antialiased pb-20 pt-0 md:pt-20 transition-colors duration-300">
         <ThemeBridge />
