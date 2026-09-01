@@ -84,6 +84,7 @@ drop policy if exists "Allow anon ship cert master read" on public.ship_cert_mas
 drop policy if exists "Allow anon ship certificates read" on public.ship_certificates;
 drop policy if exists "Allow anon ship certificates insert" on public.ship_certificates;
 drop policy if exists "Allow anon ship certificates update" on public.ship_certificates;
+drop policy if exists "Allow anon ship certificates delete" on public.ship_certificates;
 drop policy if exists "Allow anon ship cert surveys read" on public.ship_cert_surveys;
 drop policy if exists "Allow anon ship cert surveys insert" on public.ship_cert_surveys;
 drop policy if exists "Allow anon ship cert page maps read" on public.ship_cert_ai_page_maps;
@@ -96,6 +97,7 @@ create policy "Allow anon ship cert master read" on public.ship_cert_master for 
 create policy "Allow anon ship certificates read" on public.ship_certificates for select using (true);
 create policy "Allow anon ship certificates insert" on public.ship_certificates for insert with check (true);
 create policy "Allow anon ship certificates update" on public.ship_certificates for update using (true) with check (true);
+create policy "Allow anon ship certificates delete" on public.ship_certificates for delete using (true);
 create policy "Allow anon ship cert surveys read" on public.ship_cert_surveys for select using (true);
 create policy "Allow anon ship cert surveys insert" on public.ship_cert_surveys for insert with check (true);
 create policy "Allow anon ship cert page maps read" on public.ship_cert_ai_page_maps for select using (true);

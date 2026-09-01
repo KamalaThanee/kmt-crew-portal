@@ -918,14 +918,24 @@ export default function ShipCertificatesPage() {
     setIsSaving(true)
     setErrorMessage('')
 
-    const { error } = await supabase.from('ship_certificates').delete().eq('id', editingCert.id)
+    const { data: deletedCertificate, error } = await supabase
+      .from('ship_certificates')
+      .delete()
+      .eq('id', editingCert.id)
+      .select('id')
+      .single()
     if (error) {
       setErrorMessage(`Delete failed: ${error.message}`)
       setIsSaving(false)
       return
     }
+    if (!deletedCertificate || deletedCertificate.id !== editingCert.id) {
+      setErrorMessage('Delete failed: the certificate was not removed from the database.')
+      setIsSaving(false)
+      return
+    }
 
-    await supabase.from('ship_cert_history').insert({
+    const { error: historyError } = await supabase.from('ship_cert_history').insert({
       ship_certificate_id: null,
       action: 'delete_certificate',
       old_data: editingCert,
@@ -937,6 +947,9 @@ export default function ShipCertificatesPage() {
     setHistoryRows(await fetchHistoryRows())
     setIsSaving(false)
     closeEditModal()
+    if (historyError) {
+      setErrorMessage(`Certificate deleted, but audit history failed: ${historyError.message}`)
+    }
   }
 
   const handleExport1162 = async () => {
