@@ -8,15 +8,6 @@ import { BellRing, CheckCircle2, XCircle } from 'lucide-react'
 
 export function RealtimeListener() {
   useEffect(() => {
-    const originalTitle = document.title
-
-    const bumpTitleBadge = () => {
-      const currentMatch = document.title.match(/^\((\d+)\)\s+/)
-      const currentCount = currentMatch ? Number(currentMatch[1]) : 0
-      const nextCount = currentCount + 1
-      document.title = `(${nextCount}) ${originalTitle.replace(/^\(\d+\)\s+/, '')}`
-    }
-
     const playNotificationSound = () => {
       try {
         const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
@@ -40,6 +31,7 @@ export function RealtimeListener() {
 
     const showBrowserNotification = (title: string, body: string) => {
       if (typeof window === 'undefined' || !('Notification' in window)) return
+      if (document.visibilityState === 'visible' && document.hasFocus()) return
       if (Notification.permission !== 'granted') return
 
       new Notification(title, {
@@ -56,10 +48,21 @@ export function RealtimeListener() {
     if (!userStr) return
     const user = JSON.parse(userStr)
     const isAdmin = isAdminRole(user.position)
+    const seenNotificationKey = `kmt:realtime-notified:v1:${user.id}`
+    const markNotificationSeen = (eventKey: string) => {
+      try {
+        const seen = JSON.parse(localStorage.getItem(seenNotificationKey) || '[]') as string[]
+        if (seen.includes(eventKey)) return false
+        localStorage.setItem(seenNotificationKey, JSON.stringify([...seen, eventKey].slice(-100)))
+        return true
+      } catch {
+        return true
+      }
+    }
 
     const requestChannel = supabase.channel('ppe-requests')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ppe_requests' }, () => {
-        if (!isAdmin) return
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ppe_requests' }, (payload) => {
+        if (!isAdmin || !markNotificationSeen(`request:${payload.new.id}:created`)) return
 
         toast('New Request Arrived!', {
           icon: <BellRing className="text-amber-500" />,
@@ -71,7 +74,6 @@ export function RealtimeListener() {
           },
         })
         playNotificationSound()
-        bumpTitleBadge()
         showBrowserNotification('New PPE Request', 'Open Issue PPE to handle this request.')
         window.dispatchEvent(new Event('new-notification'))
       })
@@ -81,7 +83,7 @@ export function RealtimeListener() {
 
         const newStatus = payload.new.status
         const oldStatus = payload.old.status
-        if (newStatus === 'approved' && oldStatus !== 'approved') {
+        if (newStatus === 'approved' && oldStatus !== 'approved' && markNotificationSeen(`request:${payload.new.id}:approved`)) {
           toast.success('PPE Ready to Receive', {
             icon: <CheckCircle2 className="text-emerald-500"/>,
             description: 'Please confirm receiving in My Requests',
@@ -92,10 +94,9 @@ export function RealtimeListener() {
             },
           })
           playNotificationSound()
-          bumpTitleBadge()
           showBrowserNotification('PPE Ready to Receive', 'Please confirm receiving in My Requests.')
           window.dispatchEvent(new Event('new-notification'))
-        } else if (newStatus === 'rejected' && oldStatus !== 'rejected') {
+        } else if (newStatus === 'rejected' && oldStatus !== 'rejected' && markNotificationSeen(`request:${payload.new.id}:rejected`)) {
           toast.error('PPE Issue Rejected', {
             icon: <XCircle className="text-red-500"/>,
             description: 'Please contact admin',
@@ -105,14 +106,12 @@ export function RealtimeListener() {
             },
           })
           playNotificationSound()
-          bumpTitleBadge()
           showBrowserNotification('PPE Issue Rejected', 'Please contact admin for details.')
           window.dispatchEvent(new Event('new-notification'))
         }
       }).subscribe()
 
     return () => {
-      document.title = originalTitle
       supabase.removeChannel(requestChannel)
     }
   }, [])

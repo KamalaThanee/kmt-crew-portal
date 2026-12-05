@@ -40,6 +40,14 @@ export default function OneSignalBridge() {
             role: String(user.position || ""),
           });
         }
+
+        if (!window.kmtOneSignalNotificationListenerReady) {
+          OneSignal.Notifications.addEventListener("foregroundWillDisplay", (event: any) => {
+            event.preventDefault();
+            window.dispatchEvent(new Event("new-notification"));
+          });
+          window.kmtOneSignalNotificationListenerReady = true;
+        }
       } catch (error: any) {
         window.kmtOneSignalInitError = error?.message || "OneSignal init failed";
         window.kmtOneSignalInitStarted = false;

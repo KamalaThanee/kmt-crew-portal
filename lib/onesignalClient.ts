@@ -7,6 +7,7 @@ declare global {
     kmtOneSignalInitError?: string;
     kmtOneSignalInitStarted?: boolean;
     kmtOneSignalReady?: boolean;
+    kmtOneSignalNotificationListenerReady?: boolean;
   }
 }
 

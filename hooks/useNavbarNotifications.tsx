@@ -1,16 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { Activity, BookOpen, Boxes, CheckCircle2, ClipboardCheck, Clock, FileText, PackageCheck, ShipWheel, UserRound, XCircle } from 'lucide-react'
+import { Activity, BookOpen, Boxes, ClipboardCheck, Clock, FileText, PackageCheck, ShipWheel, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
 import type { CurrentUser } from '@/lib/currentUser'
-import {
-  getCrewNotificationStorageKey,
-  playNotificationSound,
-  showBrowserNotification,
-  type CrewActionItem,
-} from '@/lib/navbarNotifications'
+import { type CrewActionItem } from '@/lib/navbarNotifications'
 
 export type { CrewActionItem } from '@/lib/navbarNotifications'
 
@@ -44,7 +38,6 @@ export type NavbarNotificationData = {
   shipCertAlertCount: number
 }
 
-type SeenCrewRequestStatuses = Record<string, string>
 type PpeSizeWindow = {
   id?: string
   title?: string | null
@@ -95,7 +88,6 @@ export function useNavbarNotifications({
   setShowNotif: (value: boolean | ((previous: boolean) => boolean)) => void
   setShowProfile: (value: boolean) => void
 }) {
-  const router = useRouter()
   const [notifData, setNotifData] = useState<NavbarNotificationData>(emptyNotifications)
   const [unreadCount, setUnreadCount] = useState(0)
   const [activityReadThrough, setActivityReadThrough] = useState('')
@@ -112,159 +104,152 @@ export function useNavbarNotifications({
 
   useEffect(() => {
     if (!user?.id) return
+    let fetchInFlight = false
+    let refreshPending = false
+    let refreshTimer: number | undefined
+    let initialFeedLoaded = false
 
-    const fetchNotifications = async () => {
-      let currentTotal = 0
-      let activityUnread = 0
-      const params = new URLSearchParams({
-        userId: String(user.id || ''),
-        fullName: String(user.full_name || ''),
-        isAdmin: isAdmin ? 'true' : 'false',
-      })
-      const response = await fetch(`/api/navbar-notifications?${params.toString()}`, {
-        cache: 'no-store',
-        headers: {
-          'x-kmt-user-id': String(user.id || ''),
-          'x-kmt-pin': String(user.pin || ''),
-        },
-      })
-      const payload = await response.json()
-      if (!response.ok) return
-
-      if (isAdmin) {
-        const pendingActions: AdminActionItem[] = (payload.pendingActions || []).map((item: any) => ({
-          ...item,
-          icon: Clock,
-        }))
-        const personalUpdates: CrewActionItem[] = payload.personalUpdates || []
-        const personalApprovedCount = payload.personalApprovedCount || 0
-        const ppeSizeActions: CrewActionItem[] = payload.ppeSizeActions || []
-        const ppeSizeAlertCount = payload.ppeSizeAlertCount || 0
-        const adminActions: AdminActionItem[] = (payload.adminActions || []).map((item: any) => ({
-          ...item,
-          icon: activityIcon(item.icon),
-        }))
-        setActivityReadThrough(payload.activityReadThrough || '')
-        activityUnread = payload.activityUnreadCount || 0
-
-        setNotifData({
-          pending: payload.pending || 0,
-          lowStock: 0,
-          expiredCerts: 0,
-          ppeSizeActions,
-          pendingActions,
-          shipCertActions: [],
-          adminActions,
-          personalUpdates,
-          personalCertActions: [],
-          updates: [],
-          approvedCount: 0,
-          personalApprovedCount,
-          personalCertAlertCount: 0,
-          ppeSizeAlertCount,
-          shipCertAlertCount: 0,
-        })
-        currentTotal = ppeSizeAlertCount
-      } else {
-        const rows = payload.updates || []
-        const statusStorageKey = getCrewNotificationStorageKey(user)
-        const previousStatuses = JSON.parse(
-          localStorage.getItem(statusStorageKey) || '{}',
-        ) as SeenCrewRequestStatuses
-        const nextStatuses: SeenCrewRequestStatuses = {}
-        let hasNewCrewAction = false
-        const actionItems: CrewActionItem[] = rows.map((req: any) => {
-          const approved = req.status === 'approved'
-          nextStatuses[String(req.id)] = String(req.status || '')
-          return req
-        })
-
-        const approvedCount = rows.filter((req: any) => req.status === 'approved').length
-        const ppeSizeActions: CrewActionItem[] = payload.ppeSizeActions || []
-        const ppeSizeAlertCount = payload.ppeSizeAlertCount || 0
-
-        if (Object.keys(previousStatuses).length > 0) {
-          const newlyApproved = rows.filter(
-            (req: any) => req.status === 'approved' && previousStatuses[String(req.id)] !== 'approved',
-          )
-          const newlyRejected = rows.filter(
-            (req: any) => req.status === 'rejected' && previousStatuses[String(req.id)] !== 'rejected',
-          )
-
-          if (newlyApproved.length > 0) {
-            hasNewCrewAction = true
-            const firstItem = newlyApproved[0]?.items?.[0]?.item_name || 'PPE item'
-            const moreLabel = newlyApproved.length > 1 ? ` and ${newlyApproved.length - 1} more` : ''
-            toast.success('PPE Ready to Receive', {
-              icon: <CheckCircle2 className="text-emerald-500" />,
-              description: `${firstItem}${moreLabel} is ready for you to receive in My Requests.`,
-              duration: 10000,
-              action: {
-                label: 'Open',
-                onClick: () => router.push('/my-requests'),
-              },
-            })
-            playNotificationSound()
-            showBrowserNotification(
-              'PPE Ready to Receive',
-              `${firstItem}${moreLabel} is ready for you to confirm receipt in My Requests.`,
-            )
-          }
-
-          if (newlyRejected.length > 0) {
-            hasNewCrewAction = true
-            const firstItem = newlyRejected[0]?.items?.[0]?.item_name || 'PPE item'
-            toast.error('PPE Issue Rejected', {
-              icon: <XCircle className="text-red-500" />,
-              description: `${firstItem} needs your attention. Check My Requests for details.`,
-              duration: 10000,
-              action: {
-                label: 'Open',
-                onClick: () => router.push('/my-requests'),
-              },
-            })
-            playNotificationSound()
-            showBrowserNotification('PPE Issue Rejected', `${firstItem} needs your attention in My Requests.`)
-          }
-        }
-
-        localStorage.setItem(statusStorageKey, JSON.stringify(nextStatuses))
-        if (hasNewCrewAction) {
-          window.dispatchEvent(new Event('new-notification'))
-        }
-
-        const activityActions: AdminActionItem[] = (payload.adminActions || []).map((item: any) => ({
-          ...item,
-          icon: activityIcon(item.icon),
-        }))
-        setActivityReadThrough(payload.activityReadThrough || '')
-        activityUnread = payload.activityUnreadCount || 0
-        setNotifData({
-          pending: payload.pending || 0,
-          lowStock: 0,
-          expiredCerts: 0,
-          ppeSizeActions,
-          personalCertActions: [],
-          shipCertActions: [],
-          updates: actionItems,
-          approvedCount,
-          personalCertAlertCount: 0,
-          ppeSizeAlertCount,
-          adminActions: activityActions,
-          personalUpdates: [],
-          personalApprovedCount: 0,
-          shipCertAlertCount: 0,
-        })
-        currentTotal = (payload.pending || 0) + ppeSizeAlertCount
+    const fetchNotifications = async (showActivityToast = false) => {
+      if (fetchInFlight) {
+        refreshPending = refreshPending || showActivityToast
+        return
       }
+      fetchInFlight = true
+      try {
+        let currentTotal = 0
+        let activityUnread = 0
+        const params = new URLSearchParams({
+          userId: String(user.id || ''),
+          fullName: String(user.full_name || ''),
+          isAdmin: isAdmin ? 'true' : 'false',
+        })
+        const response = await fetch(`/api/navbar-notifications?${params.toString()}`, {
+          cache: 'no-store',
+          headers: {
+            'x-kmt-user-id': String(user.id || ''),
+            'x-kmt-pin': String(user.pin || ''),
+          },
+        })
+        const payload = await response.json()
+        if (!response.ok) return
 
-      const lastSeenTotal = parseInt(localStorage.getItem('kmt_notif_seen') || '0')
-      const unread = currentTotal > lastSeenTotal ? currentTotal - lastSeenTotal : 0
-      setUnreadCount(unread + activityUnread)
+        const activityItems = (payload.adminActions || []) as AdminActionItem[]
+        const activityToastStorageKey = `kmt:activity-toast:v1:${user.id}`
+        let seenActivityIds = new Set<string>()
+        try {
+          const storedActivityIds = localStorage.getItem(activityToastStorageKey)
+          seenActivityIds = new Set<string>(storedActivityIds ? JSON.parse(storedActivityIds) : [])
+        } catch {
+          // Notification refresh remains usable if browser storage is unavailable.
+        }
+        const newActivityItems = initialFeedLoaded && showActivityToast
+          ? activityItems.filter((item) => !seenActivityIds.has(String(item.id)))
+          : []
+        for (const item of activityItems) seenActivityIds.add(String(item.id))
+        try {
+          localStorage.setItem(activityToastStorageKey, JSON.stringify(Array.from(seenActivityIds).slice(-60)))
+        } catch {
+          // Do not block notification rendering when browser storage is unavailable.
+        }
+        initialFeedLoaded = true
+        if (newActivityItems.length > 0) {
+          const latest = newActivityItems[0]
+          toast(latest.title, {
+            description: `${latest.description}${newActivityItems.length > 1 ? ` · +${newActivityItems.length - 1} more` : ''}`,
+            duration: 8000,
+            action: {
+              label: 'Open',
+              onClick: () => window.location.assign(latest.href || '/'),
+            },
+          })
+        }
+
+        if (isAdmin) {
+          const pendingActions: AdminActionItem[] = (payload.pendingActions || []).map((item: any) => ({
+            ...item,
+            icon: Clock,
+          }))
+          const personalUpdates: CrewActionItem[] = payload.personalUpdates || []
+          const personalApprovedCount = payload.personalApprovedCount || 0
+          const ppeSizeActions: CrewActionItem[] = payload.ppeSizeActions || []
+          const ppeSizeAlertCount = payload.ppeSizeAlertCount || 0
+          const adminActions: AdminActionItem[] = activityItems.map((item) => ({
+            ...item,
+            icon: activityIcon(String(item.icon)),
+          }))
+          setActivityReadThrough(payload.activityReadThrough || '')
+          activityUnread = payload.activityUnreadCount || 0
+
+          setNotifData({
+            pending: payload.pending || 0,
+            lowStock: 0,
+            expiredCerts: 0,
+            ppeSizeActions,
+            pendingActions,
+            shipCertActions: [],
+            adminActions,
+            personalUpdates,
+            personalCertActions: [],
+            updates: [],
+            approvedCount: 0,
+            personalApprovedCount,
+            personalCertAlertCount: 0,
+            ppeSizeAlertCount,
+            shipCertAlertCount: 0,
+          })
+          currentTotal = ppeSizeAlertCount
+        } else {
+          const rows = payload.updates || []
+          const actionItems: CrewActionItem[] = rows
+
+          const approvedCount = rows.filter((req: any) => req.status === 'approved').length
+          const ppeSizeActions: CrewActionItem[] = payload.ppeSizeActions || []
+          const ppeSizeAlertCount = payload.ppeSizeAlertCount || 0
+
+          const activityActions: AdminActionItem[] = activityItems.map((item) => ({
+            ...item,
+            icon: activityIcon(String(item.icon)),
+          }))
+          setActivityReadThrough(payload.activityReadThrough || '')
+          activityUnread = payload.activityUnreadCount || 0
+          setNotifData({
+            pending: payload.pending || 0,
+            lowStock: 0,
+            expiredCerts: 0,
+            ppeSizeActions,
+            personalCertActions: [],
+            shipCertActions: [],
+            updates: actionItems,
+            approvedCount,
+            personalCertAlertCount: 0,
+            ppeSizeAlertCount,
+            adminActions: activityActions,
+            personalUpdates: [],
+            personalApprovedCount: 0,
+            shipCertAlertCount: 0,
+          })
+          currentTotal = (payload.pending || 0) + ppeSizeAlertCount
+        }
+
+        const lastSeenTotal = parseInt(localStorage.getItem('kmt_notif_seen') || '0')
+        const unread = currentTotal > lastSeenTotal ? currentTotal - lastSeenTotal : 0
+        setUnreadCount(unread + activityUnread)
+      } catch {
+        // Keep the current notification state if a refresh temporarily fails.
+      } finally {
+        fetchInFlight = false
+        if (refreshPending) {
+          refreshPending = false
+          window.setTimeout(() => fetchNotifications(true), 0)
+        }
+      }
     }
 
     fetchNotifications()
-    const handleNewNotif = () => fetchNotifications()
+    const handleNewNotif = () => {
+      window.clearTimeout(refreshTimer)
+      refreshTimer = window.setTimeout(() => fetchNotifications(true), 250)
+    }
     const handleFocus = () => fetchNotifications()
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -273,18 +258,19 @@ export function useNavbarNotifications({
     }
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') fetchNotifications()
-    }, 60000)
+    }, 30000)
     window.addEventListener('new-notification', handleNewNotif)
     window.addEventListener('focus', handleFocus)
     document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
       window.clearInterval(interval)
+      window.clearTimeout(refreshTimer)
       window.removeEventListener('new-notification', handleNewNotif)
       window.removeEventListener('focus', handleFocus)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [user, isAdmin, pathname, router])
+  }, [user, isAdmin, pathname])
 
   const handleOpenNotif = useCallback(() => {
     setShowProfile(false)
