@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
-import { ArrowLeft, Loader2, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, X } from 'lucide-react'
 import { compressImage } from '@/lib/certificateUpload'
 import { fetchAiModels } from '@/lib/aiModels'
 import { notifyOneSignal } from '@/lib/onesignalClient'
@@ -99,6 +99,7 @@ function UploadContent() {
   const [isSaving, setIsSaving] = useState(false)
   const [activeModelLabel, setActiveModelLabel] = useState('')
   const [scanResult, setScanResult] = useState<any>(null)
+  const [showMismatchConfirmation, setShowMismatchConfirmation] = useState(false)
   const [finalData, setFinalData] = useState({ issueDate: '', expiryDate: '', certNumber: '', placeOfIssue: '', issueAuthority: '' })
   const [passportCvData, setPassportCvData] = useState({
     nationalIdNo: '',
@@ -182,9 +183,20 @@ function UploadContent() {
 
   const canSave = useMemo(() => {
     if (!file || !finalData.issueDate || !effectiveExpiryDate) return false
-    if (!scanResult) return false
-    return scanResult.personNameMatch && scanResult.certTypeMatch
+    return !!scanResult
   }, [effectiveExpiryDate, file, finalData.issueDate, scanResult])
+
+  const validationWarnings = useMemo(() => {
+    if (!scanResult) return []
+    const warnings: string[] = []
+    if (!scanResult.personNameMatch) {
+      warnings.push(`Crew name differs: expected ${targetCrew?.full_name || 'selected crew'}, detected ${scanResult.detectedPersonName || 'unknown'}.`)
+    }
+    if (!scanResult.certTypeMatch) {
+      warnings.push(`Certificate type differs: selected ${canonicalCertName || certName}, detected ${scanResult.detectedCertName || 'unknown'}.`)
+    }
+    return warnings
+  }, [canonicalCertName, certName, scanResult, targetCrew?.full_name])
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0]
@@ -285,13 +297,18 @@ function UploadContent() {
     }
   }
 
-  const handleSave = async () => {
+  const handleSave = async (confirmWarnings = false) => {
     if (!user || !targetCrew) return
     if (!canSave) {
-      toast.error('AI validation must pass before saving this certificate')
+      toast.error('Please complete the certificate review before saving')
+      return
+    }
+    if (validationWarnings.length > 0 && !confirmWarnings) {
+      setShowMismatchConfirmation(true)
       return
     }
 
+    setShowMismatchConfirmation(false)
     setIsSaving(true)
     try {
       let fileToUpload: Blob = file as File
@@ -459,6 +476,50 @@ function UploadContent() {
           />
         )}
       </div>
+
+      {showMismatchConfirmation && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4" role="presentation">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="certificate-mismatch-title"
+            aria-describedby="certificate-mismatch-description"
+            className="w-full max-w-lg rounded-3xl border border-amber-400/30 bg-slate-950 p-6 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 shrink-0 text-amber-400" />
+              <div>
+                <h2 id="certificate-mismatch-title" className="text-sm font-black uppercase tracking-wide text-white">Certificate review warning</h2>
+                <p id="certificate-mismatch-description" className="mt-2 text-xs leading-relaxed text-slate-300">
+                  The uploaded document has observations that do not match the selected crew or certificate. Please verify the document before continuing.
+                </p>
+              </div>
+            </div>
+            <ul className="mt-5 space-y-2 rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs text-amber-100">
+              {validationWarnings.map((warning) => <li key={warning}>• {warning}</li>)}
+            </ul>
+            <p className="mt-4 text-xs font-bold text-white">Have you checked these observations and confirmed this certificate should be saved?</p>
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setShowMismatchConfirmation(false)}
+                className="rounded-xl border border-white/15 px-5 py-3 text-xs font-black uppercase text-slate-300 hover:bg-white/5"
+              >
+                Review Again
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSave(true)}
+                disabled={isSaving}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-xs font-black uppercase text-black hover:bg-amber-400 disabled:opacity-50"
+              >
+                {isSaving ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
+                Confirm & Save Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

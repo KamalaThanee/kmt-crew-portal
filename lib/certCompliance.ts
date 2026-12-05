@@ -1,4 +1,5 @@
 import {
+  findBasicSafetyComponentDefinition,
   getBasicSafetyComponentDefinitions,
   isBasicSafetyParentName,
   isBasicSafetyRefresherName,
@@ -90,6 +91,11 @@ export function calculateCrewCertificateCompliance({
   })
 
   const today = new Date()
+  const basicSafetyRefresher = crewCerts.find((cert) => isBasicSafetyRefresherName(cert.cert_name))
+  const basicSafetyRefresherState = evaluateCertStatus(basicSafetyRefresher, today)
+  const basicSafetyRefresherValid =
+    !!basicSafetyRefresher &&
+    (basicSafetyRefresherState.status === 'ok' || basicSafetyRefresherState.status === 'warning')
   let ok = 0
   let expired = 0
   let warning = 0
@@ -107,8 +113,17 @@ export function calculateCrewCertificateCompliance({
     let satisfiedByRefresher = false
     let satisfiedByComponents = false
 
-    if (isBasicSafetyParentName(req.cert_name)) {
-      const refresherUploaded = crewCerts.find((cert) => isBasicSafetyRefresherName(cert.cert_name))
+    if (findBasicSafetyComponentDefinition(req.cert_name) && basicSafetyRefresherValid) {
+      satisfiedByRefresher = true
+      status = basicSafetyRefresherState.status
+      daysLeft = basicSafetyRefresherState.daysLeft
+      if (status === 'ok') ok += 1
+      else {
+        warning += 1
+        ok += 1
+      }
+    } else if (isBasicSafetyParentName(req.cert_name)) {
+      const refresherUploaded = basicSafetyRefresher
       const parentFallbackUploaded = directUploaded
       const refresherCertName =
         required.find((row) => isBasicSafetyRefresherName(row.cert_name))?.cert_name ||

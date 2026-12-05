@@ -16,6 +16,8 @@ const BASIC_SAFETY_REFRESHER_ALIASES = [
   'Basic Safety Training (4 Basic COP)',
   'Basic Safety Training Refresher',
   'Basic Safety Refresher',
+  'Refresher Basic Safety Training',
+  'Refresher Basic Safety',
 ]
 
 const BASIC_SAFETY_COMPONENT_DEFINITIONS = [
@@ -96,7 +98,9 @@ export function isBasicSafetyParentName(value: unknown) {
 export function isBasicSafetyRefresherName(value: unknown) {
   if (matchesAlias(value, BASIC_SAFETY_REFRESHER_ALIASES)) return true
   const normalized = normalizeText(value)
-  return normalized.includes('basicsafetytraining') && normalized.includes('cop')
+  const isBasicSafety = normalized.includes('basicsafety') || normalized.includes('4basic')
+  const isRefresher = normalized.includes('refresher') || normalized.includes('cop')
+  return isBasicSafety && isRefresher
 }
 
 export function getBasicSafetyComponentDefinitions() {
