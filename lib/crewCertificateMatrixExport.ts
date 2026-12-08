@@ -28,6 +28,28 @@ export type CrewCertificateMatrixInput = {
 
 type MatrixCellTone = 'identity' | 'blank' | 'expired' | 'warning' | 'valid' | 'no-expiry'
 const NO_EXPIRY_DATE = '2099-12-31'
+const CREW_POSITION_ORDER = [
+  'Barge Master',
+  'Chief Officer',
+  'Safety Officer',
+  'Radio Operator',
+  'Crane Operator',
+  'Bosun',
+  'Assist Bosun',
+  'Deck Helper',
+  'Chief Engineer',
+  'Second Engineer',
+  'Electrician',
+  'Fitter',
+  'Oiler',
+  'Medic',
+]
+
+function getCrewPositionOrder(position: string | null | undefined) {
+  const normalized = String(position || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en')
+  const index = CREW_POSITION_ORDER.findIndex((knownPosition) => knownPosition.toLocaleLowerCase('en') === normalized)
+  return index === -1 ? CREW_POSITION_ORDER.length : index
+}
 
 const STYLE_INDEX: Record<'header' | MatrixCellTone, number> = {
   header: 1,
@@ -113,7 +135,16 @@ export async function createCrewCertificateMatrixWorkbook({
   const JSZip = (await import('jszip')).default
   const activeCrews = crews
     .filter((crew) => crew.is_active !== false && !crew.resigned_at)
-    .sort((left, right) => compareCrewNames(left.full_name, right.full_name))
+    .sort((left, right) => {
+      const positionDifference = getCrewPositionOrder(left.position) - getCrewPositionOrder(right.position)
+      if (positionDifference) return positionDifference
+      const leftPosition = String(left.position || '').trim()
+      const rightPosition = String(right.position || '').trim()
+      const unknownPositionDifference = getCrewPositionOrder(left.position) === CREW_POSITION_ORDER.length
+        ? leftPosition.localeCompare(rightPosition, 'en', { sensitivity: 'base' })
+        : 0
+      return unknownPositionDifference || compareCrewNames(left.full_name, right.full_name)
+    })
   const masterRows = certMaster
     .filter((row) => Boolean(row.cert_name))
     .sort((left, right) => {
